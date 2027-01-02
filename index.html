@@ -43,8 +43,9 @@ tr.fail .nn{font-weight:700}
 .st{display:flex;gap:16px;flex-wrap:wrap}
 .hx{background:none;border:0;color:var(--no);cursor:pointer;font:inherit;padding:0 2px}
 .pt{display:none}
+.pv{display:none}
 @page{size:A4 landscape;margin:10mm}
-@media print{body{background:#fff;color:#000;padding:0}h1,.tabs,.card.row,details,p.mu{display:none!important}.nop{display:none}.hx{display:none}.pt{display:block;margin:0 0 8px;font-size:18px;order:-1}.w{display:flex;flex-direction:column}.card{border:0;padding:0;background:#fff}.tw{overflow:visible}table{table-layout:fixed;width:100%;min-width:0!important;font-size:12px}th,td{border:1px solid #888;color:#000}input{width:100%;min-width:0;border:0!important;background:transparent!important;color:#000!important;padding:2px;-moz-appearance:textfield}input::-webkit-inner-spin-button{-webkit-appearance:none}td input.g{width:100%}tr.fail td,tr.fail input{color:#c00!important}.bd{background:#fff!important;color:#000!important;border:1px solid #000}tr.fail .bd{color:#c00!important;border-color:#c00}.st{color:#000;margin-bottom:8px}col.c0{width:3%}col.c1{width:16%}col.cg{width:var(--gw)}col.ca{width:6%}col.cs{width:9%}col.nop{display:none}}
+@media print{body{background:#fff;color:#000;padding:0}h1,.tabs,.card.row,details,p.mu{display:none!important}.nop{display:none}.hx{display:none}.pt{display:block;margin:0 0 8px;font-size:18px;order:-1}.w{display:flex;flex-direction:column}.card{border:0;padding:0;background:#fff}.tw,.stc{display:none!important}.pv{display:block}.pinfo{color:#000;font-size:13px;margin:0 0 8px}table{table-layout:fixed;width:100%;min-width:0!important;font-size:12px}th,td{border:1px solid #888;color:#000}input{width:100%;min-width:0;border:0!important;background:transparent!important;color:#000!important;padding:2px;-moz-appearance:textfield}input::-webkit-inner-spin-button{-webkit-appearance:none}td input.g{width:100%}tr.fail td,tr.fail input{color:#c00!important}.bd{background:#fff!important;color:#000!important;border:1px solid #000}tr.fail .bd{color:#c00!important;border-color:#c00}.st{color:#000;margin-bottom:8px}col.c0{width:3%}col.c1{width:16%}col.cg{width:var(--gw)}col.ca{width:6%}col.cs{width:9%}col.nop{display:none}}
 </style>
 </head>
 <body>
@@ -54,6 +55,7 @@ tr.fail .nn{font-weight:700}
 <div class="card row">
   <label>اسم الشعبة:</label><input id="sn" style="flex:1;min-width:120px">
   <label>حد الإعفاء (المعدل):</label><input id="th" type="number" min="0" max="100" style="width:80px">
+  <label style="display:flex;gap:6px;align-items:center;cursor:pointer"><input type="checkbox" id="rnd" style="width:auto;padding:0"> تقريب المعدلات لأقرب رقم صحيح</label>
 </div>
 <div class="card row">
   <input id="nm" placeholder="اسم الطالب" style="flex:1;min-width:160px">
@@ -68,16 +70,22 @@ tr.fail .nn{font-weight:700}
   <p class="mu">اضغط × جنب اسم العمود بالجدول، أو شيل العلامة من أي عمود هنا حتى يختفي من الجدول ومن حساب المعدل. الدرجات تبقى محفوظة وترجع إذا رجعت العلامة.</p>
   <div class="chips" id="chips"></div>
 </details>
-<div class="card">
+<details class="card"><summary>خيارات الطباعة</summary>
+  <p class="mu">اختر أي طلاب وأي حقول تطلع بالورقة (الأعمدة المخفية من الجدول ما تطلع).</p>
+  <div id="pchips"></div>
+</details>
+<div class="card stc">
   <div class="st mu" id="stats"></div>
 </div>
 <h2 class="pt" id="pt"></h2>
 <div class="card tw"><table id="tbl"><colgroup id="cg"></colgroup><thead id="hd"></thead><tbody id="tb"></tbody></table>
 <p class="mu" id="empty" hidden>ما اكو طلاب بهالشعبة. أضف أول طالب من فوق.</p>
 </div>
+<div class="pv"><div class="mu pinfo" id="pinfo"></div><table id="ptbl"></table></div>
 <div class="card row">
   <button class="b" id="ex">حفظ نسخة احتياطية</button>
   <button class="b" id="im">استرجاع من ملف</button>
+  <button class="b" id="pr">طباعة / حفظ PDF</button>
   <input type="file" id="fl" accept=".json,application/json" hidden>
   <span class="mu" id="msg"></span>
 </div>
@@ -98,16 +106,19 @@ try{S=JSON.parse(localStorage.getItem(KEY))}catch(e){}
 if(!S||!S.secs||S.secs.length!==3)S=def();
 if(!S.vis||S.vis.length!==N)S.vis=[1,1,1,1,1,1,1,1,1];
 S.secs.forEach(function(c){c.s.forEach(mig)});
-function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
+if(typeof S.rnd!=="boolean")S.rnd=false;
+if(!S.pr||!S.pr.c||S.pr.c.length!==15)S.pr=defpr();
+function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}buildPrint()}
 function $(i){return document.getElementById(i)}
 function sec(){return S.secs[S.cur]}
-function ptitle(){$("pt").textContent=sec().n+" — حد الإعفاء "+S.thr}
+function ptitle(){var f=S.pr&&S.pr.f;$("pt").textContent=sec().n+" — حد الإعفاء "+S.thr+(f==="ex"?" — المعفيون فقط":f==="fail"?" — غير المعفيين فقط":"")}
 function V(){var r=[];for(var k=0;k<N;k++)if(S.vis[k])r.push(k);return r}
 function sum(v){return v.reduce(function(a,b){return a+b},0)}
 function mean(ks,x){var v=[];ks.forEach(function(k){if(!S.vis[k])return;var t=x.g[k];if(t!==""&&t!==null&&!isNaN(t))v.push(Number(t))});return v.length?sum(v)/v.length:null}
-function calc(x){var a1=mean([0,1,2,3],x),ah=mean([4],x),a2=mean([5,6,7,8],x),p=[a1,ah,a2].filter(function(v){return v!==null});return{a1:a1,ah:ah,a2:a2,t:p.length?sum(p)/p.length:null}}
+function calc(x){var a1=mean([0,1,2,3],x),ah=mean([4],x),a2=mean([5,6,7,8],x),p=[a1,ah,a2].filter(function(v){return v!==null});var t=p.length?sum(p)/p.length:null;return{a1:R(a1),ah:R(ah),a2:R(a2),t:R(t)}}
 function avg(x){return calc(x).t}
-function fmt(a){return a===null?"—":(Math.round(a*10)/10)}
+function R(a){return a===null?null:(S.rnd?Math.round(a):Math.round(a*100)/100)}
+function fmt(a){return a===null?"—":a}
 function status(a){if(a===null)return['—','na'];return a>=S.thr?['معفي','ok']:['غير معفي','no']}
 function stats(){var s=sec().s,e=0;s.forEach(function(x){var a=avg(x);if(a!==null&&a>=S.thr)e++});
 $("stats").innerHTML="<span>عدد الطلاب: <b>"+s.length+"</b></span><span>المعفيون: <b>"+e+"</b></span><span>غير المعفيين: <b>"+(s.length-e)+"</b></span>"}
@@ -128,7 +139,7 @@ function chips(){var h="";for(var k=0;k<N;k++)h+='<label><input type="checkbox" 
 function render(){
  $("tabs").innerHTML="";
  S.secs.forEach(function(c,i){var b=document.createElement("button");b.className="tab"+(i===S.cur?" on":"");b.textContent=c.n;b.onclick=function(){S.cur=i;save();render()};$("tabs").appendChild(b)});
- $("sn").value=sec().n;$("th").value=S.thr;ptitle();head();
+ $("sn").value=sec().n;$("th").value=S.thr;$("rnd").checked=!!S.rnd;ptitle();head();
  var v=V(),tb=$("tb");tb.innerHTML="";
  sec().s.forEach(function(x,i){
   var tr=document.createElement("tr");
@@ -139,18 +150,20 @@ function render(){
   var d=tr.querySelector(".x"),arm=false;
   d.onclick=function(){if(!arm){arm=true;d.textContent="تأكيد؟";setTimeout(function(){arm=false;d.textContent="حذف"},2500)}else{sec().s.splice(i,1);save();render()}};
   paint(tr,x);tb.appendChild(tr)});
- $("empty").hidden=sec().s.length>0;stats()}
+ $("empty").hidden=sec().s.length>0;stats();buildPrint()}
 function addS(){var v=$("nm").value.trim();if(!v)return;sec().s.push({n:v,g:blank()});$("nm").value="";save();render();$("nm").focus()}
 $("add").onclick=addS;
 $("nm").onkeydown=function(e){if(e.key==="Enter")addS()};
 $("sn").oninput=function(e){sec().n=e.target.value||"شعبة";save();ptitle();var t=$("tabs").children[S.cur];if(t)t.textContent=sec().n};
 $("th").oninput=function(e){var v=parseFloat(e.target.value);S.thr=isNaN(v)?90:v;save();ptitle();render2()};
+$("rnd").onchange=function(e){S.rnd=e.target.checked;save();render2()};
 function render2(){var rows=$("tb").children;sec().s.forEach(function(x,i){paint(rows[i],x)});stats()}
 $("addb").onclick=function(){
  var L=$("bulk").value.split(/\r?\n/).map(function(t){return t.replace(/^\s*[\d\u0660-\u0669]+\s*[.\-\)\u060c:]*\s*/,"").trim()}).filter(function(t){return t});
  if(!L.length){$("bm").textContent="ما اكو أسماء";return}
  L.forEach(function(n){sec().s.push({n:n,g:blank()})});
  $("bulk").value="";save();render();$("bm").textContent="انضافت "+L.length+" أسماء"};
+$("pr").onclick=function(){window.print()};
 var dl=null;
 try{if(window.claude&&claude.use)claude.use("downloads").then(function(d){dl=d}).catch(function(){})}catch(e){}
 function say(t){$("msg").textContent=t;setTimeout(function(){$("msg").textContent=""},6000)}
@@ -164,9 +177,41 @@ $("fl").onchange=function(e){var f=e.target.files[0];if(!f)return;var r=new File
  r.onload=function(){try{var n=JSON.parse(r.result);if(!n.secs||n.secs.length!==3)throw 0;
   n.secs.forEach(function(c){c.s.forEach(mig)});
   if(!n.vis||n.vis.length!==N)n.vis=[1,1,1,1,1,1,1,1,1];
-  S=n;save();chips();render();say("تم الاسترجاع")}catch(err){say("الملف مو صحيح")}};
+  S=n;if(typeof S.rnd!=="boolean")S.rnd=false;if(!S.pr||!S.pr.c||S.pr.c.length!==15)S.pr=defpr();save();chips();pchips();render();say("تم الاسترجاع")}catch(err){say("الملف مو صحيح")}};
  r.readAsText(f);e.target.value=""};
-chips();render();
+function defpr(){return{f:"all",c:[1,1,1,1,1,1,1,1,1,1,1,1,1,1,1]}}
+function esc(s){return String(s).replace(/[&<>"]/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]})}
+var PL=["الرقم"].concat(CL).concat(["معدل ف1","نصف السنة (المعدل)","معدل ف2","المعدل النهائي","الحالة"]);
+function pchips(){
+ var h='<div class="chips"><b>الطلاب:</b>';
+ [["all","كل الطلاب"],["ex","المعفيون فقط"],["fail","غير المعفيين فقط"]].forEach(function(o){h+='<label><input type="radio" name="pf" value="'+o[0]+'"'+(S.pr.f===o[0]?' checked':'')+'> '+o[1]+'</label>'});
+ h+='</div><div class="chips"><b>الحقول:</b>';
+ PL.forEach(function(t,i){h+='<label><input type="checkbox" data-i="'+i+'"'+(S.pr.c[i]?' checked':'')+'> '+t+'</label>'});
+ var c=$("pchips");c.innerHTML=h+'</div>';
+ c.querySelectorAll("input").forEach(function(i){i.onchange=function(){if(i.type==="radio")S.pr.f=i.value;else S.pr.c[i.dataset.i]=i.checked?1:0;save()}})}
+function buildPrint(){
+ try{
+ var thr=S.thr,st=sec().s,c=S.pr.c,gk=[];
+ for(var k=0;k<N;k++)if(S.vis[k]&&c[k+1])gk.push(k);
+ var f1=gk.filter(function(k){return k<5}).length,f2=gk.length-f1;
+ var sm=[[10,"معدل ف1","a1"],[11,"نصف السنة","ah"],[12,"معدل ف2","a2"],[13,"المعدل النهائي","t"]].filter(function(z){return c[z[0]]});
+ var rows=st.map(function(x){return{x:x,r:calc(x)}}),ex=0,fl=0;
+ rows.forEach(function(o){if(o.r.t!==null){if(o.r.t>=thr)ex++;else fl++}});
+ var list=rows.filter(function(o){var t=o.r.t;return S.pr.f==="all"||(S.pr.f==="ex"&&t!==null&&t>=thr)||(S.pr.f==="fail"&&t!==null&&t<thr)});
+ var h='<colgroup>'+(c[0]?'<col class="c0">':'')+'<col class="c1">'+gk.map(function(){return '<col class="cg">'}).join('')+sm.map(function(){return '<col class="ca">'}).join('')+(c[14]?'<col class="cs">':'')+'</colgroup>';
+ h+='<thead><tr>'+(c[0]?'<th rowspan="2">#</th>':'')+'<th rowspan="2">الاسم</th>'+(f1?'<th colspan="'+f1+'">الفصل الأول</th>':'')+(f2?'<th colspan="'+f2+'">الفصل الثاني</th>':'')+sm.map(function(z){return '<th rowspan="2">'+z[1]+'</th>'}).join('')+(c[14]?'<th rowspan="2">الحالة</th>':'')+'</tr>';
+ if(gk.length)h+='<tr>'+gk.map(function(k){return '<th>'+LB[k]+'</th>'}).join('')+'</tr>';
+ h+='</thead><tbody>';
+ list.forEach(function(o,i){var r=o.r,t=r.t,fail=t!==null&&t<thr;
+  h+='<tr'+(fail?' class="fail"':'')+'>'+(c[0]?'<td>'+(i+1)+'</td>':'')+'<td class="n">'+esc(o.x.n)+'</td>'+gk.map(function(k){var v=o.x.g[k];return '<td>'+(v===""||v===null?"":esc(v))+'</td>'}).join('')+sm.map(function(z){return '<td>'+fmt(r[z[2]])+'</td>'}).join('')+(c[14]?'<td>'+(t===null?'—':(fail?'غير معفي':'معفي'))+'</td>':'')+'</tr>'});
+ $("ptbl").innerHTML=h+'</tbody>';
+ $("ptbl").style.setProperty("--gw",(gk.length?46/gk.length:10)+"%");
+ $("pinfo").textContent="عدد الطلاب: "+st.length+" — المعفيون: "+ex+" — غير المعفيين: "+fl+(S.pr.f!=="all"?" — المطبوع: "+list.length:"");
+ ptitle();
+ }catch(e){}
+}
+window.addEventListener("beforeprint",buildPrint);
+chips();pchips();render();
 </script>
 </body>
 </html>
